@@ -182,6 +182,9 @@
   .trail-board button { cursor:pointer; outline:1px solid #654c34; outline-offset:-1px; }
   .trail-board button:focus-visible, .trail-board [aria-pressed="true"] { outline:4px solid #1795e4; outline-offset:-4px; }
   .node:disabled { opacity:.55; cursor:default; }
+  .combat-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; max-width: 480px; margin: 12px auto; text-align: center; }
+  .duel-card { display: grid; gap: 4px; border: 1px solid var(--gold); border-radius: 8px; padding: 8px; }
+  .duel-card img { width: 100%; height: clamp(110px, 22vw, 190px); object-fit: contain; }
   .combat-roster { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 8px; }
   .combat-unit { padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
   .combat-unit.active { border-color: var(--gold); }
@@ -567,7 +570,7 @@ const SCENES = [
     "title": "קְרָב בַּפֻּנְדָּק",
     "bg": "bg_elwend_tavern",
     "text": [
-      "הַמַּנְהִיג מְסַמֵּן בְּיָדוֹ. אַרְבָּעָה שְׂכִירֵי חֶרֶב תּוֹקְפִים רִאשׁוֹנִים. כָּל פְּגִיעָה רְגִילָה מוֹרִידָה 5 נְקֻדּוֹת חַיִּים."
+      "הַמַּנְהִיג מְסַמֵּן בְּיָדוֹ. אַרְבָּעָה שְׂכִירֵי חֶרֶב תּוֹקְפִים רִאשׁוֹנִים. לכל התקפה מגלגלים קובייה. שכיר חרב גורם 5 נזק ועוד תוצאת הקובייה. גיבור גורם 3 נזק ועוד תוצאת הקובייה, וכוח על מוסיף עוד 2."
     ],
     "choices": [
       {
@@ -950,6 +953,7 @@ const SCENES = [
     "ask": "איזו החלטה שלכם שינתה את סוף הסיפור?"
   }
 ];
+
 </script>
 <script>
 (function () {
@@ -1099,9 +1103,11 @@ const SCENES = [
     }
   }
 
-  function go(id, record) {
+  function go(id, record, mapOverride = false) {
     if (!BY[id]) return;
-    if ((id === "reward" || BY[id].place >= 4) && !state.trail.passed) return;
+    if (!state.trail.passed && !mapOverride) {
+      if (id === "reward" || (BY[id].place >= 4 && !(BY[state.scene].place >= 4))) return;
+    }
     if (id === "tro" && !hasMapPieces()) return;
     if (id === "trollFight" && !state.trail.wordAnswered) return;
     const current = BY[state.scene];
@@ -1174,11 +1180,13 @@ const SCENES = [
         hp: scene.combat.hp, max: scene.combat.hp
       }))
     };
-    if (scene.combat.enemiesFirst) takeEnemyTurns(scene, fight);
+    if (scene.id === "innFight") queueInnEnemy(fight, 0);
+    else if (scene.combat.enemiesFirst) takeEnemyTurns(scene, fight);
     return fight;
   }
 
   function finishCombat(fight, message) {
+    if (fight.scene === "innFight") summarizeInnRound(fight);
     fight.outcome = message;
     fight.party.forEach(h => { h.hp = h.max; });
   }
@@ -1190,6 +1198,12 @@ const SCENES = [
     }
     while (++fight.turn < fight.party.length) {
       if (fight.party[fight.turn].hp > 0) return;
+    }
+    if (scene.id === "innFight") {
+      summarizeInnRound(fight);
+      fight.round++;
+      queueInnEnemy(fight, 0);
+      return;
     }
     fight.round++;
     takeEnemyTurns(scene, fight);
@@ -1214,12 +1228,87 @@ const SCENES = [
     fight.turn = fight.party.findIndex(h => h.hp > 0);
   }
 
+  function summarizeInnRound(fight) {
+    fight.summary = ["סיכום סבב " + fight.round, ...(fight.events || [])];
+    fight.events = [];
+  }
+
+  function recordInnAction(fight, lines) {
+    fight.log = lines;
+    (fight.events ||= []).push(...lines);
+  }
+
+  function queueInnEnemy(fight, start) {
+    const ready = fight.party.filter(hero => hero.hp > 0);
+    for (let i = start; i < fight.enemies.length; i++) {
+      const enemy = fight.enemies[i];
+      if (!enemy.hp) continue;
+      if (enemy.stunned) {
+        enemy.stunned = false;
+        recordInnAction(fight, [enemy.name + " איבד תור."]);
+        continue;
+      }
+      const target = ready[Math.floor(Math.random() * ready.length)];
+      fight.enemyTurn = { index: i, target: fight.party.indexOf(target) };
+      return;
+    }
+    delete fight.enemyTurn;
+    fight.turn = fight.party.indexOf(ready[0]);
+  }
+
+  function damageLine(attacker, target, damage) {
+    const lost = Math.min(target.hp, damage);
+    target.hp -= lost;
+    return attacker.name + " הוריד " + lost + " נקודות חיים ל" + target.name + "." +
+      (target.hp === 0 ? " " + target.name + " יצא מהקרב." : "");
+  }
+
+  function matchup(hero, enemy) {
+    const pair = el("div", "combat-pair");
+    for (const [unit, picture] of [[hero, hero.char ? hero.char + "_card" : "bg_beasts"], [enemy, "inn_mercenaries"]]) {
+      if (pair.childElementCount) pair.appendChild(el("strong", null, "מול"));
+      const card = el("div", "duel-card");
+      const img = el("img");
+      img.src = src(picture);
+      img.alt = "";
+      card.append(img, el("strong", null, unit.name), el("span", null, unit.hp + "/" + unit.max));
+      pair.appendChild(card);
+    }
+    return pair;
+  }
+
+  function askCombatRoll(parent, resolve) {
+    const form = el("form", "choices");
+    const prompt = el("label", null, "🎲 גַּלְגְּלִי קֻבִּיָּה וְהַקְלִידִי אֶת הַתּוֹצָאָה (1–6) ");
+    const roll = el("input");
+    roll.type = "number";
+    roll.min = "1";
+    roll.max = "6";
+    roll.step = "1";
+    roll.required = true;
+    roll.inputMode = "numeric";
+    prompt.appendChild(roll);
+    const confirm = el("button", null, "אישור הגלגול");
+    confirm.type = "submit";
+    form.append(prompt, confirm);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const bonus = roll.valueAsNumber;
+      if (!Number.isInteger(bonus) || bonus < 1 || bonus > 6) return;
+      resolve(bonus);
+    });
+    parent.appendChild(form);
+    roll.focus();
+  }
+
   function renderCombat(panel, scene) {
     const fight = state.combat;
-    const actor = fight.party[fight.turn];
+    const inn = scene.id === "innFight";
+    const pending = fight.enemyTurn;
+    const actor = fight.party[pending ? pending.target : fight.turn];
     const board = el("section", "combat-board");
     panel.appendChild(board);
-    for (const [heading, group] of [["הַחֲבוּרָה", fight.party], ["הָאוֹיְבִים", fight.enemies]]) {
+    for (const [heading, group] of [["הַחֲבוּרָה", fight.party], ["הָאוֹיְבִים", inn ? fight.enemies.filter(e => e.hp > 0) : fight.enemies]]) {
       board.appendChild(el("h3", null, heading));
       const grid = el("div", "combat-roster");
       for (const member of group) {
@@ -1233,9 +1322,33 @@ const SCENES = [
       }
       board.appendChild(grid);
     }
-    if (fight.log.length) board.appendChild(el("p", "note", fight.log.join(" · ")));
+    if (fight.summary) {
+      const details = el("details", "note");
+      details.open = true;
+      details.appendChild(el("summary", null, fight.summary[0]));
+      const list = el("ul");
+      fight.summary.slice(1).forEach(line => list.appendChild(el("li", null, line)));
+      details.appendChild(list);
+      board.appendChild(details);
+    }
+    if (fight.log.length && !(inn && fight.outcome)) board.appendChild(el("p", "note", fight.log.join(" · ")));
     if (fight.outcome) {
       board.appendChild(el("p", "ask", fight.outcome + " הַחַיִּים הִתְמַלְּאוּ מֵחָדָשׁ."));
+      return;
+    }
+
+    if (pending) {
+      const enemy = fight.enemies[pending.index];
+      board.append(el("h3", null, "סבב " + fight.round + " · " + enemy.name + " תוקף את " + actor.name), matchup(actor, enemy));
+      askCombatRoll(board, roll => {
+        const damage = actor.guard ? 0 : Math.max(0, scene.combat.damage + roll - (actor.shield || 0));
+        if (!actor.guard) actor.shield = 0;
+        actor.guard = false;
+        recordInnAction(fight, ["🎲 " + roll + " · " + damageLine(enemy, actor, damage)]);
+        if (fight.party.some(h => h.hp > 0)) queueInnEnemy(fight, pending.index + 1);
+        else finishCombat(fight, "הַחֲבוּרָה נָסוֹגָה לְהִתְאוֹשֵׁשׁ.");
+        render();
+      });
       return;
     }
 
@@ -1243,50 +1356,57 @@ const SCENES = [
     const label = el("label", null, "בַּחֲרוּ מַטָּרָה ");
     const select = el("select");
     fight.enemies.forEach((enemy, i) => { if (enemy.hp > 0) select.add(new Option(enemy.name, i)); });
+    if (inn) {
+      const duel = el("div");
+      const showPair = () => duel.replaceChildren(matchup(actor, fight.enemies[Number(select.value)]));
+      select.addEventListener("change", showPair);
+      showPair();
+      board.appendChild(duel);
+    }
     label.appendChild(select);
     board.appendChild(label);
     const controls = el("div", "choices");
     board.appendChild(controls);
     const options = el("div", "choices");
     board.appendChild(options);
-    const hit = (enemy, damage) => { enemy.hp = Math.max(0, enemy.hp - damage); };
+    const hit = (enemy, damage) => {
+      if (inn) fight.log.push(damageLine(actor, enemy, damage));
+      else enemy.hp = Math.max(0, enemy.hp - damage);
+    };
     const play = (message, effect, extra = false) => {
       fight.log = [actor.name + " · " + message];
       effect(fight.enemies[Number(select.value)]);
-      if (!extra) advanceCombat(scene, fight);
+      if (inn) {
+        recordInnAction(fight, fight.log);
+        fight.enemies = fight.enemies.filter(enemy => enemy.hp > 0);
+      }
+      if (!extra || !fight.enemies.length) advanceCombat(scene, fight);
       render();
     };
     action(controls, "הַתְקָפָה רְגִילָה", () => {
       options.replaceChildren();
-      const form = el("form", "choices");
-      const prompt = el("label", null, "🎲 גַּלְגְּלִי קֻבִּיָּה וְהַקְלִידִי אֶת הַתּוֹצָאָה (1–6) ");
-      const roll = el("input");
-      roll.type = "number";
-      roll.min = "1";
-      roll.max = "6";
-      roll.step = "1";
-      roll.required = true;
-      roll.inputMode = "numeric";
-      prompt.appendChild(roll);
-      const confirm = el("button", null, "תִּקְפוּ");
-      confirm.type = "submit";
-      form.append(prompt, confirm);
-      form.addEventListener("submit", event => {
-        event.preventDefault();
-        const bonus = roll.valueAsNumber;
-        if (!Number.isInteger(bonus) || bonus < 1 || bonus > 6) return;
+      askCombatRoll(options, bonus => {
         const base = actor.damage || 3;
         const damage = base + bonus;
         play("הַתְקָפָה רְגִילָה · " + base + " + 🎲 " + bonus + " = " + damage, enemy => hit(enemy, damage));
       });
-      options.appendChild(form);
-      roll.focus();
     });
     if (!actor.char) return;
     action(controls, "כּוֹחוֹת עַל", () => {
       options.replaceChildren();
       const [name, desc, type] = combatPowers[actor.char];
-      action(options, name + " · " + desc, () => play(name, enemy => {
+      if (inn) {
+        const resolvePower = roll => play(name + " · 🎲 " + roll + " · תוספת כוח 2", enemy => {
+          playFx(actor.char);
+          const damage = 3 + roll + 2;
+          if (type === "blast") fight.enemies.forEach(target => hit(target, damage));
+          else hit(enemy, damage);
+          if (type === "stun") enemy.stunned = true;
+          if (type === "dive") actor.guard = true;
+        });
+        options.appendChild(el("p", "note", name + " · " + desc + " תוספת של 2 נזק להתקפה."));
+        askCombatRoll(options, resolvePower);
+      } else action(options, name + " · " + desc, () => play(name, enemy => {
         playFx(actor.char);
         if (type === "blast") fight.enemies.forEach(e => hit(e, 2 + state.evolution));
         if (type === "strike") hit(enemy, 5 + state.evolution);
@@ -1747,6 +1867,13 @@ const SCENES = [
       legend.appendChild(s);
     });
     sheet.appendChild(legend);
+    const host = $("map");
+    let freeTravel = false;
+    host.onkeydown = (event) => {
+      if (!event.ctrlKey || !event.shiftKey || !["Control", "Shift"].includes(event.key)) return;
+      freeTravel = true;
+      host.querySelectorAll(".node:disabled").forEach(node => { node.disabled = false; });
+    };
     const board = el("div", "map-board");
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 100 100");
@@ -1775,7 +1902,7 @@ const SCENES = [
       if (here) node.setAttribute("aria-current", "location");
       node.onclick = () => {
         $("map").close();
-        if (state.scene !== p.scene) go(p.scene);
+        if (state.scene !== p.scene) go(p.scene, true, freeTravel);
       };
       board.appendChild(node);
     });
@@ -1783,7 +1910,6 @@ const SCENES = [
     const close = el("button", "wide", "חֲזָרָה לַסְּצֵנָה");
     close.onclick = () => $("map").close();
     sheet.appendChild(close);
-    const host = $("map");
     host.innerHTML = "";
     host.appendChild(sheet);
     host.showModal();
@@ -1914,6 +2040,7 @@ const SCENES = [
   window.__game = { go, state: () => state, broken, scenes: SCENES.map((s) => s.id) };
   render();
 })();
+
 </script>
 </body>
 </html>
