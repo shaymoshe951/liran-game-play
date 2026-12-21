@@ -494,17 +494,28 @@ const SCENES = [
     ]
   },
   {
-    "id": "trollFight",
+    "id": "trollIntro",
     "place": 3,
-    "title": "קְרָב עַל הַגֶּשֶׁר",
+    "title": "הַטְּרוֹל עַל הַגֶּשֶׁר",
     "bg": "bg_bridge",
     "portrait": "tro_fight",
     "portraitAlt": "טְרוֹ הַכּוֹעֵס מֵנִיף אַלָּה עַל גֶּשֶׁר הָעֵץ. הַחַכָּה שֶׁלּוֹ צָפָה בַּנַּחַל.",
     "text": [
-      "״מַעֲבָר,״ אַתֶּם לוֹחֲשִׁים. טְרוֹ פּוֹעֵר אֶת פִּיו, וְהַחַכָּה נוֹפֶלֶת לוֹ לַמַּיִם.",
-      "״מִי גִּלָּה לָכֶם?! שָׁבוּעַ יָשַׁבְתִּי כָּאן וְחָשַׁבְתִּי עַל הַמִּלָּה הַזֹּאת! וְעַכְשָׁו גַּם הַדָּג לָקַח לִי אֶת הַחַכָּה!״",
-      "טְרוֹ מֵרִים אֶת הָאַלָּה וְרוֹקַע בְּרַגְלוֹ. ״רְצִיתֶם לַעֲבֹר? קֹדֶם תִּצְטָרְכוּ לְנַצֵּחַ אוֹתִי!״ הַקְּרָשִׁים רוֹעֲדִים כְּשֶׁהוּא מִסְתַּעֵר."
+      "הטרול מפסיק לדוג ומביט בכם בפרצוף מופתע.",
+      "״מה?! איך הצלחתם לפתור את החידה שלי?! אני הטרול הכי חכם בכל היער! בטוח רימיתם!״",
+      "הוא משליך את החכה למים, קם בכעס ומרים את אגרופיו הענקיים.",
+      "״אני לא מוכן להפסיד! אם ניצחתם אותי בחידה, בואו נראה אם תצליחו לנצח אותי בקרב!״",
+      "הטרול שואג ומסתער לעברכם. הקרב מתחיל!"
     ],
+    "choices": [
+      { "t": "מתחילים בקרב", "to": "trollFight" }
+    ]
+  },
+  {
+    "id": "trollFight",
+    "place": 3,
+    "title": "קְרָב עַל הַגֶּשֶׁר",
+    "bg": "bg_bridge",
     "combat": { "count": 1, "hp": 30, "damage": 5, "enemiesFirst": true, "name": "טְרוֹ" },
     "choices": [
       { "t": "חוֹצִים אֶת הַגֶּשֶׁר", "to": "reward" },
@@ -606,7 +617,7 @@ const SCENES = [
     "title": "קְרָב בַּפֻּנְדָּק",
     "bg": "bg_elwend_tavern",
     "text": [
-      "הַמַּנְהִיג מְסַמֵּן בְּיָדוֹ. אַרְבָּעָה שְׂכִירֵי חֶרֶב תּוֹקְפִים רִאשׁוֹנִים. לכל התקפה מגלגלים קובייה. שכיר חרב גורם 5 נזק ועוד תוצאת הקובייה. גיבור גורם 3 נזק ועוד תוצאת הקובייה, וכוח על מוסיף עוד 2."
+      "הַמַּנְהִיג מְסַמֵּן בְּיָדוֹ. אַרְבָּעָה שְׂכִירֵי חֶרֶב תּוֹקְפִים רִאשׁוֹנִים. בהתקפה רגילה מוסיפים לתוצאת הקובייה 5 נקודות נזק לשכיר חרב או 3 לגיבור. הפיצוץ של באקוגו גורם 2 נקודות נזק לכל אויב בלי גלגול."
     ],
     "choices": [
       {
@@ -628,7 +639,7 @@ const SCENES = [
     "title": "הַפֻּנְדָּק",
     "bg": "bg_elwend_tavern",
     "text": [
-      "בַּעֲלַת הַפֻּנְדָּק מְפַנָּה לָכֶם שֻׁלְחָן. ״מִי מוּכָן לַחִידָה שֶׁל אִמָּא?״"
+      "בַּעֲלַת הַפֻּנְדָּק מְפַנָּה לָכֶם שֻׁלְחָן. ״מִי מוּכָן לַחִידָה שֶׁל הַפִּירָאטִית הָאֲדוּמָה?״"
     ],
     "choices": [
       {
@@ -1145,7 +1156,7 @@ const SCENES = [
       if (id === "reward" || (BY[id].place >= 4 && !(BY[state.scene].place >= 4))) return;
     }
     if (id === "tro" && !hasMapPieces()) return;
-    if (id === "trollFight" && !state.trail.wordAnswered) return;
+    if ((id === "trollIntro" || id === "trollFight") && !state.trail.wordAnswered) return;
     const current = BY[state.scene];
     const stop = current.fragmentStop || current.id;
     if (id === "square" && !current.paper && fragments.some(piece => piece.stop === stop)
@@ -1198,10 +1209,10 @@ const SCENES = [
 
   const MAX_HP = 20;
   const combatPowers = {
-    bakugo: ["פִּצּוּץ מְבֻקָּר", "פּוֹגֵעַ בְּכָל הָאוֹיְבִים.", "blast"],
+    bakugo: ["פִּצּוּץ מְבֻקָּר", "2 נקודות נזק לכל אויב.", "blast"],
     kinger: ["אוֹר בַּחֹשֶׁךְ", "מְסַנְוֵר אוֹיֵב לְתוֹר אֶחָד.", "stun"],
-    thor: ["מַכַּת בָּרָק", "פּוֹגַע בְּאוֹיֵב אֶחָד.", "strike"],
-    ronald: ["מוֹפַע הִפְּנוֹט", "מְבַלְבֵּל אוֹיֵב וּמְבַטֵּל אֶת הַתּוֹר הַבָּא שֶׁלּוֹ.", "stun"],
+    thor: ["מַכַּת בָּרָק", "7 נקודות נזק מעבר להתקפה רגילה, פעם אחת בקרב.", "strike"],
+    ronald: ["מוֹפַע הִפְּנוֹט", "ההיפנוט לא גורם נזק. בגלגול מעל 3 האויב שנבחר מדלג על ההתקפה הבאה שלו.", "hypnosis"],
     dolbayeb: ["צְלִילָה מֵהָאֲוִיר", "פּוֹגֵעַ וְעוֹלֶה מִטְּוַח הַפְּגִיעָה הַבָּאָה.", "dive"]
   };
 
@@ -1475,33 +1486,67 @@ const SCENES = [
       if (!extra || !fight.enemies.length) advanceCombat(scene, fight);
       render();
     };
+    const base = actor.damage || 3;
     action(controls, "הַתְקָפָה רְגִילָה", () => {
       options.replaceChildren();
       askCombatRoll(options, bonus => {
-        const base = actor.damage || 3;
         const damage = base + bonus;
         play("הַתְקָפָה רְגִילָה · " + base + " + 🎲 " + bonus + " = " + damage, enemy => hit(enemy, damage));
       });
     });
     if (!actor.char) return;
-    action(controls, "כּוֹחוֹת עַל", () => {
+    action(controls, actor.lightningUsed ? "מכת ברק נוצלה" : "כּוֹחוֹת עַל", () => {
       options.replaceChildren();
       const [name, desc, type] = combatPowers[actor.char];
-      if (inn) {
-        const resolvePower = roll => play(name + " · 🎲 " + roll + " · תוספת כוח 2", enemy => {
+      if (type === "strike") {
+        options.appendChild(el("p", "note", name + " · " + desc));
+        askCombatRoll(options, roll => {
+          if (actor.lightningUsed) return;
+          play(name + " · 🎲 " + roll + " · תוספת כוח 7", enemy => {
+            actor.lightningUsed = true;
+            playFx(actor.char);
+            hit(enemy, base + roll + 7);
+          });
+        });
+        return;
+      }
+      if (type === "blast") {
+        action(options, name + " · " + desc, () => play(name, () => {
           playFx(actor.char);
-          const damage = 3 + roll + 2;
-          if (type === "blast") fight.enemies.forEach(target => hit(target, damage));
-          else hit(enemy, damage);
-          if (type === "stun") enemy.stunned = true;
+          fight.enemies.forEach(enemy => hit(enemy, 2));
+        }));
+        return;
+      }
+      if (type === "hypnosis") {
+        options.appendChild(el("p", "note", name + " · " + desc));
+        askCombatRoll(options, roll => play(name + " · 🎲 " + roll, enemy => {
+          playFx(actor.char);
+          if (roll > 3) {
+            enemy.stunned = true;
+            fight.log.push(enemy.name + " ידלג על ההתקפה הבאה.");
+          } else {
+            fight.log.push("ההיפנוט לא הצליח.");
+          }
+        }));
+        return;
+      }
+      if (inn) {
+        const powerBonus = 2;
+        const bonusLabel = " · תוספת כוח " + powerBonus;
+        const resolvePower = roll => play(name + " · 🎲 " + roll + bonusLabel, enemy => {
+          playFx(actor.char);
+          const damage = 3 + roll + powerBonus;
+          hit(enemy, damage);
+          if (type === "stun" && enemy.hp > 0) {
+            enemy.stunned = true;
+            fight.log.push(enemy.name + " ידלג על ההתקפה הבאה.");
+          }
           if (type === "dive") actor.guard = true;
         });
-        options.appendChild(el("p", "note", name + " · " + desc + " (+2)"));
+        options.appendChild(el("p", "note", name + " · " + desc + " (+" + powerBonus + ")"));
         askCombatRoll(options, resolvePower);
       } else action(options, name + " · " + desc, () => play(name, enemy => {
         playFx(actor.char);
-        if (type === "blast") fight.enemies.forEach(e => hit(e, 2 + state.evolution));
-        if (type === "strike") hit(enemy, 5 + state.evolution);
         if (type === "stun") { hit(enemy, 2); enemy.stunned = true; }
         if (type === "dive") { hit(enemy, 3); actor.guard = true; }
       }));
@@ -1512,7 +1557,7 @@ const SCENES = [
           }));
         }
       }
-    });
+    }, Boolean(actor.lightningUsed));
     action(controls, "שִׁמּוּשׁ בַּתִּיק", () => {
       options.replaceChildren();
       for (const item of state.bag) {
@@ -1692,7 +1737,7 @@ const SCENES = [
         return;
       }
       state.trail.wordAnswered = true;
-      go("trollFight");
+      go("trollIntro");
     };
     panel.appendChild(form);
   }
@@ -1882,7 +1927,7 @@ const SCENES = [
 
   function renderInnRiddle(panel) {
     if (state.flags.innRiddleSolved) {
-      panel.appendChild(el("p", "note", "פְּתַרְתֶּם אֶת הַחִידָה שֶׁל אִמָּא וְקִבַּלְתֶּם 20 מַטְבְּעוֹת זָהָב!"));
+      panel.appendChild(el("p", "note", "פְּתַרְתֶּם אֶת הַחִידָה שֶׁל הַפִּירָאטִית הָאֲדוּמָה וְקִבַּלְתֶּם 20 מַטְבְּעוֹת זָהָב!"));
       return;
     }
     panel.appendChild(el("h3", null, "שִׁבְעַת הַמַּפְתְּחוֹת"));
